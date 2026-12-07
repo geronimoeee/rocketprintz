@@ -27,7 +27,7 @@ import {
 
 import SearchBar, { matchesSearch } from "../../components/SearchBar";
 import { db } from "../../firebase/config";
-import { formatNumber } from "../../utils/format-number";
+import { formatNumber, parseNumber } from "../../utils/format-number";
 import { getOrderStatus } from "../../utils/order-status";
 
 interface Material {
@@ -59,6 +59,55 @@ export default function AdminMaterials() {
   const [form, setForm] = useState(initialForm);
   // Stok saat form edit dibuka, untuk mendeteksi perubahan oleh order
   const [openedStock, setOpenedStock] = useState(0);
+
+  // Barang masuk: jumlah yang datang ditambahkan ke stok
+  const [restockId, setRestockId] = useState<string | null>(null);
+  const [restockText, setRestockText] = useState("");
+  const [restocking, setRestocking] = useState(false);
+
+  const restockItem = materials.find((item) => item.id === restockId);
+  const restockAmount = parseNumber(restockText);
+  const restockValid = Number.isFinite(restockAmount) && restockAmount > 0;
+
+  const openRestock = (id: string) => {
+    setRestockText("");
+    setRestockId(id);
+  };
+
+  const saveRestock = async () => {
+    if (!restockId || restocking) return;
+
+    if (!restockValid) {
+      Alert.alert(
+        "Jumlah tidak valid",
+        "Isi jumlah barang masuk dengan angka lebih dari 0."
+      );
+      return;
+    }
+
+    try {
+      setRestocking(true);
+
+      const ref = doc(db, "materials", restockId);
+
+      // Dijumlahkan dari stok terbaru di database
+      await runTransaction(db, async (tx) => {
+        const current = Number((await tx.get(ref)).data()?.stock ?? 0);
+
+        tx.update(ref, {
+          stock: Math.round((current + restockAmount) * 1000) / 1000,
+          updatedAt: serverTimestamp(),
+        });
+      });
+
+      setRestockId(null);
+    } catch (error) {
+      console.error(error);
+      Alert.alert("Error", "Gagal menambah stok.");
+    } finally {
+      setRestocking(false);
+    }
+  };
 
   useEffect(() => {
     const materialsRef = collection(db, "materials");
@@ -344,6 +393,17 @@ export default function AdminMaterials() {
               <View style={styles.divider} />
 
               {/* ACTIONS */}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.restockButton,
+                  pressed && styles.pressedState,
+                ]}
+                onPress={() => openRestock(item.id)}
+              >
+                <Ionicons name="add-circle-outline" size={16} color="#ffffff" />
+                <Text style={styles.restockText}>Tambah Stok</Text>
+              </Pressable>
+
               <View style={styles.actions}>
                 <Pressable
                   style={({ pressed }) => [
@@ -479,6 +539,69 @@ export default function AdminMaterials() {
                   <Text style={styles.modalSaveText}>
                     {editingId ? "Simpan Perubahan" : "Tambah Bahan"}
                   </Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* MODAL BARANG MASUK */}
+      <Modal
+        visible={!!restockId}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setRestockId(null)}
+      >
+        <View style={styles.modalBackground}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Tambah Stok</Text>
+              <Pressable onPress={() => setRestockId(null)} hitSlop={8}>
+                <Ionicons name="close" size={20} color="#64748b" />
+              </Pressable>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>
+                {restockItem?.name}: stok sekarang{" "}
+                {formatNumber(restockItem?.stock)} {restockItem?.unit}
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Jumlah barang masuk"
+                placeholderTextColor="#94a3b8"
+                keyboardType="decimal-pad"
+                value={restockText}
+                onChangeText={setRestockText}
+              />
+              {restockValid && (
+                <Text style={styles.restockResult}>
+                  Stok menjadi{" "}
+                  {formatNumber((restockItem?.stock ?? 0) + restockAmount)}{" "}
+                  {restockItem?.unit}
+                </Text>
+              )}
+            </View>
+
+            <View style={styles.restockActions}>
+              <Pressable
+                style={styles.modalCancelButton}
+                onPress={() => setRestockId(null)}
+                disabled={restocking}
+              >
+                <Text style={styles.modalCancelText}>Batal</Text>
+              </Pressable>
+
+              <Pressable
+                style={styles.modalSaveButton}
+                onPress={saveRestock}
+                disabled={restocking}
+              >
+                {restocking ? (
+                  <ActivityIndicator color="#ffffff" size="small" />
+                ) : (
+                  <Text style={styles.modalSaveText}>Simpan Stok</Text>
                 )}
               </Pressable>
             </View>
@@ -737,6 +860,37 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
+  },
+
+  restockButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: "#0f172a",
+    borderRadius: 8,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+
+  restockText: {
+    color: "#ffffff",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+
+  restockResult: {
+    marginTop: 8,
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#0f172a",
+  },
+
+  restockActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 10,
+    marginTop: 16,
   },
 
   modalCard: {
