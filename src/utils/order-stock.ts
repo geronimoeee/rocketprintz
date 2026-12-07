@@ -12,6 +12,7 @@ import {
   serverTimestamp,
   where,
 } from "firebase/firestore";
+import { formatNumber } from "./format-number";
 
 // Kesalahan yang pesannya boleh langsung ditampilkan ke pengguna.
 export class StockError extends Error {}
@@ -80,8 +81,8 @@ export const saveOrderWithStock = async (
 
         if (needed > stock) {
           throw new StockError(
-            `Stok ${material.name} tidak cukup. Tersisa ${stock} ${material.unit}, ` +
-              `dibutuhkan ${needed} ${material.unit}.`
+            `Stok ${material.name} tidak cukup. Tersisa ${formatNumber(stock)} ${material.unit}, ` +
+              `dibutuhkan ${formatNumber(needed)} ${material.unit}.`
           );
         }
 

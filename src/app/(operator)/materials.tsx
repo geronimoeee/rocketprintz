@@ -19,6 +19,7 @@ import {
 
 import SearchBar from "../../components/SearchBar";
 import { db } from "../../firebase/config";
+import { formatNumber } from "../../utils/format-number";
 
 type Material = {
   id: string;
@@ -209,7 +210,7 @@ export default function OperatorMaterials() {
             </Text>
 
             <Text style={styles.stockValue}>
-              {stock}
+              {formatNumber(stock)}
             </Text>
           </View>
 
@@ -229,7 +230,7 @@ export default function OperatorMaterials() {
             </Text>
 
             <Text style={styles.infoValue}>
-              {minStock}
+              {formatNumber(minStock)}
             </Text>
           </View>
         </View>

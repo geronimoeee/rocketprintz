@@ -30,6 +30,7 @@ import {
 
 import SearchBar, { matchesSearch } from "../../components/SearchBar";
 import { db } from "../../firebase/config";
+import { formatNumber, parseNumber } from "../../utils/format-number";
 import {
   deleteOrderWithStock,
   saveOrderWithStock,
@@ -62,6 +63,7 @@ interface Order {
   materialName: string;
   materialUnit: string;
   materialQty: number;
+  materialPerPcs: number;
 }
 
 interface Material {
@@ -110,7 +112,7 @@ const initialForm = {
   product: "",
   quantity: "",
   materialId: "",
-  materialQty: "",
+  materialPerPcs: "",
   deadline: new Date(),
   status: "pending" as OrderStatus,
 };
@@ -310,6 +312,14 @@ export default function AdminOrders() {
     (order) => order.id === editingId
   );
 
+  // Total bahan terpakai = quantity x pemakaian per 1 pcs
+  const materialTotal =
+    Math.round(
+      Number(form.quantity) *
+        parseNumber(form.materialPerPcs) *
+        1000
+    ) / 1000;
+
   // Status terkunci setelah operator memulai produksi
   const statusLocked =
     editingId !== null &&
@@ -373,6 +383,9 @@ export default function AdminOrders() {
 
               materialQty:
                 value.materialQty ?? 0,
+
+              materialPerPcs:
+                value.materialPerPcs ?? 0,
             };
           });
 
@@ -440,9 +453,12 @@ export default function AdminOrders() {
       materialId:
         order.materialId,
 
-      materialQty:
-        order.materialId
-          ? String(order.materialQty)
+      materialPerPcs:
+        order.materialId && order.quantity > 0
+          ? String(
+              order.materialPerPcs ||
+                Number((order.materialQty / order.quantity).toFixed(9))
+            ).replace(".", ",")
           : "",
 
       deadline:
@@ -559,7 +575,7 @@ export default function AdminOrders() {
     }
 
     const materialQtyNumber = form.materialId
-      ? Number(form.materialQty.trim().replace(",", "."))
+      ? materialTotal
       : 0;
 
     if (
@@ -568,8 +584,8 @@ export default function AdminOrders() {
         materialQtyNumber <= 0)
     ) {
       Alert.alert(
-        "Jumlah bahan tidak valid",
-        "Jumlah bahan terpakai harus berupa angka lebih dari 0."
+        "Pemakaian bahan tidak valid",
+        "Isi pemakaian bahan per 1 pcs dengan angka lebih dari 0."
       );
 
       return;
@@ -606,6 +622,14 @@ export default function AdminOrders() {
 
         status:
           form.status,
+
+        ...(form.materialId
+          ? {
+              materialPerPcs: parseNumber(
+                form.materialPerPcs
+              ),
+            }
+          : {}),
 
         updatedAt:
           serverTimestamp(),
@@ -938,7 +962,7 @@ export default function AdminOrders() {
 
         {!!item.materialId && (
           <Text style={styles.materialLine}>
-            Bahan: {item.materialName} ({item.materialQty}{" "}
+            Bahan: {item.materialName} ({formatNumber(item.materialQty)}{" "}
             {item.materialUnit})
           </Text>
         )}
@@ -1323,7 +1347,7 @@ export default function AdminOrders() {
               >
                 <Text style={styles.pickerSelectorText}>
                   {selectedMaterial
-                    ? `${selectedMaterial.name} (sisa ${selectedMaterial.stock} ${selectedMaterial.unit})`
+                    ? `${selectedMaterial.name} (sisa ${formatNumber(selectedMaterial.stock)} ${selectedMaterial.unit})`
                     : form.materialId
                       ? "Bahan sudah dihapus"
                       : "Pilih bahan"}
@@ -1356,10 +1380,19 @@ export default function AdminOrders() {
                           empty && styles.materialDisabled,
                         ]}
                         onPress={() => {
-                          setForm({
-                            ...form,
-                            materialId: material.id,
-                          });
+                          // Satuan pcs: 1 banding 1. Satuan lain
+                          // wajib diisi sendiri.
+                          if (form.materialId !== material.id) {
+                            setForm({
+                              ...form,
+                              materialId: material.id,
+                              materialPerPcs: /^pcs?$/i.test(
+                                material.unit.trim()
+                              )
+                                ? "1"
+                                : "",
+                            });
+                          }
 
                           setMaterialPickerVisible(false);
                         }}
@@ -1368,7 +1401,7 @@ export default function AdminOrders() {
                           {material.name} -{" "}
                           {empty
                             ? "Habis"
-                            : `sisa ${material.stock} ${material.unit}`}
+                            : `sisa ${formatNumber(material.stock)} ${material.unit}`}
                         </Text>
                       </Pressable>
                     );
@@ -1377,7 +1410,7 @@ export default function AdminOrders() {
               )}
 
               <Text style={styles.inputLabel}>
-                Jumlah Bahan Terpakai
+                Bahan per 1 pcs
                 {selectedMaterial
                   ? ` (${selectedMaterial.unit})`
                   : ""}
@@ -1387,15 +1420,22 @@ export default function AdminOrders() {
                 style={styles.input}
                 placeholder="0"
                 placeholderTextColor="#9CA3AF"
-                keyboardType="numeric"
-                value={form.materialQty}
+                keyboardType="decimal-pad"
+                value={form.materialPerPcs}
                 onChangeText={(value) =>
                   setForm({
                     ...form,
-                    materialQty: value,
+                    materialPerPcs: value,
                   })
                 }
               />
+
+              {!!form.materialId && materialTotal > 0 && (
+                <Text style={styles.materialTotal}>
+                  Total terpakai: {formatNumber(materialTotal)}{" "}
+                  {selectedMaterial?.unit ?? editingOrder?.materialUnit}
+                </Text>
+              )}
 
               {/* ==========================================
                   DEADLINE
@@ -2007,6 +2047,13 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#DC2626",
     marginBottom: 6,
+  },
+
+  materialTotal: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#111827",
+    marginTop: 8,
   },
 
   materialLine: {

@@ -27,6 +27,7 @@ import {
 
 import SearchBar, { matchesSearch } from "../../components/SearchBar";
 import { db } from "../../firebase/config";
+import { formatNumber } from "../../utils/format-number";
 import { getOrderStatus } from "../../utils/order-status";
 
 interface Material {
@@ -169,7 +170,7 @@ export default function AdminMaterials() {
         if (conflict !== null) {
           Alert.alert(
             "Stok sudah berubah",
-            `Stok terbaru ${conflict} ${data.unit}. Tutup form, buka Edit lagi, lalu ubah stok.`
+            `Stok terbaru ${formatNumber(conflict)} ${data.unit}. Tutup form, buka Edit lagi, lalu ubah stok.`
           );
           return;
         }
@@ -326,7 +327,7 @@ export default function AdminMaterials() {
                 <View style={styles.metricItem}>
                   <Text style={styles.metricLabel}>Stok Saat Ini</Text>
                   <Text style={[styles.stockValue, lowStock && styles.stockValueWarning]}>
-                    {item.stock} <Text style={styles.unitText}>{item.unit}</Text>
+                    {formatNumber(item.stock)} <Text style={styles.unitText}>{item.unit}</Text>
                   </Text>
                 </View>
 
@@ -335,7 +336,7 @@ export default function AdminMaterials() {
                 <View style={styles.metricItem}>
                   <Text style={styles.metricLabel}>Minimum Stok</Text>
                   <Text style={styles.minimumValue}>
-                    {item.minimumStock} <Text style={styles.unitText}>{item.unit}</Text>
+                    {formatNumber(item.minimumStock)} <Text style={styles.unitText}>{item.unit}</Text>
                   </Text>
                 </View>
               </View>

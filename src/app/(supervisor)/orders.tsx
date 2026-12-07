@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import SearchBar, { matchesSearch } from "../../components/SearchBar";
 import { db } from "../../firebase/config";
+import { formatNumber } from "../../utils/format-number";
 import { getOrderStatus, isOverdue } from "../../utils/order-status";
 
 type Order = {
@@ -255,7 +256,7 @@ export default function SupervisorOrders() {
 
                 {!!order.materialName && (
                   <Text style={styles.label}>
-                    Bahan: {order.materialName} ({order.materialQty}{" "}
+                    Bahan: {order.materialName} ({formatNumber(order.materialQty)}{" "}
                     {order.materialUnit})
                   </Text>
                 )}
