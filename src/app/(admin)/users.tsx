@@ -55,9 +55,11 @@ export default function AdminUsers() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
-  const filteredUsers = users.filter((user) =>
-    matchesSearch(search, user.name, user.email, user.role)
-  );
+  const filteredUsers = users
+    .filter((user) =>
+      matchesSearch(search, user.name, user.email, user.role)
+    )
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), "id"));
 
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);

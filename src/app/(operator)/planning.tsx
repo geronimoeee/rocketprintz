@@ -21,6 +21,7 @@ import {
 
 import { useAuth } from "../../contexts/AuthContext";
 import { db } from "../../firebase/config";
+import { formatNumber } from "../../utils/format-number";
 
 type PlanningStatus =
   | "planned"
@@ -45,6 +46,9 @@ type Order = {
   product?: string;
   quantity?: number;
   deadline?: string;
+  materialName?: string;
+  materialUnit?: string;
+  materialQty?: number;
 };
 
 export default function OperatorPlanning() {
@@ -130,6 +134,10 @@ export default function OperatorPlanning() {
             deadline:
               value.deadline ||
               "",
+
+            materialName: value.materialName || "",
+            materialUnit: value.materialUnit || "",
+            materialQty: value.materialQty || 0,
           };
         });
 
@@ -301,6 +309,18 @@ export default function OperatorPlanning() {
 
             <Text style={styles.infoValue}>
               {order?.quantity || 0}
+            </Text>
+          </View>
+
+          <View style={styles.infoItem}>
+            <Text style={styles.infoLabel}>
+              Bahan
+            </Text>
+
+            <Text style={styles.infoValue}>
+              {order?.materialName
+                ? `${order.materialName} (${formatNumber(order.materialQty)} ${order.materialUnit})`
+                : "-"}
             </Text>
           </View>
 

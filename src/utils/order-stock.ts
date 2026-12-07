@@ -139,7 +139,13 @@ export const deleteOrderWithStock = async (db: Firestore, orderId: string) => {
       const planning = await tx.get(item.ref);
       const status = planning.data()?.status;
 
-      if (status === "running" || status === "completed") {
+      if (status === "running") {
+        throw new StockError(
+          "Order ini sedang diproduksi dan tidak dapat dihapus."
+        );
+      }
+
+      if (status === "completed") {
         started = true;
       }
     }

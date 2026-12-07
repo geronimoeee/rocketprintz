@@ -53,6 +53,9 @@ type Order = {
   product: string;
   quantity: number;
   deadline?: string;
+  materialName?: string;
+  materialUnit?: string;
+  materialQty?: number;
 };
 
 
@@ -282,6 +285,9 @@ export default function SupervisorPlanning() {
         customerName: order.customerName,
 
         product: order.product,
+        materialName: order.materialName,
+        materialUnit: order.materialUnit,
+        materialQty: order.materialQty,
 
         quantity: order.quantity,
 

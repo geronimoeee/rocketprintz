@@ -50,9 +50,11 @@ export default function AdminMaterials() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
-  const filteredMaterials = materials.filter((material) =>
-    matchesSearch(search, material.name, material.unit)
-  );
+  const filteredMaterials = materials
+    .filter((material) =>
+      matchesSearch(search, material.name, material.unit)
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, "id"));
   const [modalVisible, setModalVisible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -179,6 +181,20 @@ export default function AdminMaterials() {
       Alert.alert(
         "Stok tidak valid",
         "Stok dan minimum stok harus berupa angka 0 atau lebih."
+      );
+      return;
+    }
+
+    const sameName = materials.some(
+      (item) =>
+        item.id !== editingId &&
+        item.name.trim().toLowerCase() === form.name.trim().toLowerCase()
+    );
+
+    if (sameName) {
+      Alert.alert(
+        "Bahan sudah ada",
+        "Nama bahan sudah dipakai. Gunakan Tambah Stok pada bahan tersebut."
       );
       return;
     }

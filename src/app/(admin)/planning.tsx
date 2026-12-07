@@ -212,7 +212,17 @@ export default function PlanningPage() {
 
   const planningView =
     useMemo(() => {
-      return planning.map((item) => {
+      // Berjalan, lalu direncanakan, lalu selesai; menurut tanggal
+      const rank = (status: string) =>
+        status === "running" ? 0 : status === "completed" ? 2 : 1;
+
+      const sorted = [...planning].sort(
+        (a, b) =>
+          rank(a.status) - rank(b.status) ||
+          String(a.scheduledDate).localeCompare(String(b.scheduledDate))
+      );
+
+      return sorted.map((item) => {
         const order = orders.find(
           (o) => o.id === item.orderId
         );
@@ -340,6 +350,24 @@ export default function PlanningPage() {
       Alert.alert(
         "Produksi sedang berjalan",
         "Order tidak dapat diganti selama produksi berjalan."
+      );
+      return;
+    }
+
+    // Produksi berjalan tidak boleh dipindah ke mesin yang sedang dipakai
+    if (
+      current?.status === "running" &&
+      status === "running" &&
+      planning.some(
+        (item) =>
+          item.id !== editingId &&
+          item.status === "running" &&
+          item.machine === machine
+      )
+    ) {
+      Alert.alert(
+        "Mesin sedang dipakai",
+        `${machine} masih mengerjakan produksi lain.`
       );
       return;
     }

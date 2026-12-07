@@ -26,6 +26,7 @@ import {
 
 import { useAuth } from "../../contexts/AuthContext";
 import { db } from "../../firebase/config";
+import { formatNumber } from "../../utils/format-number";
 
 type PlanningStatus =
   | "planned"
@@ -49,6 +50,9 @@ type Order = {
   product?: string;
   quantity?: number;
   deadline?: string;
+  materialName?: string;
+  materialUnit?: string;
+  materialQty?: number;
 };
 
 export default function OperatorRunning() {
@@ -175,6 +179,10 @@ export default function OperatorRunning() {
             deadline:
               value.deadline ||
               "",
+
+            materialName: value.materialName || "",
+            materialUnit: value.materialUnit || "",
+            materialQty: value.materialQty || 0,
           };
         });
 
@@ -278,6 +286,36 @@ export default function OperatorRunning() {
     planning: Planning
   ) => {
     if (processingId) {
+      return;
+    }
+
+    // Satu mesin hanya mengerjakan satu produksi pada satu waktu
+    if (
+      plannings.some(
+        (item) =>
+          item.id !== planning.id &&
+          item.machine === planning.machine &&
+          item.status === "running"
+      )
+    ) {
+      Alert.alert(
+        "Mesin sedang dipakai",
+        `${planning.machine} masih mengerjakan produksi lain. Selesaikan dulu produksi tersebut.`
+      );
+      return;
+    }
+
+    const code =
+      orders[planning.orderId]?.orderCode || planning.orderId;
+
+    const confirmed = await new Promise<boolean>((resolve) => {
+      Alert.alert("Mulai Produksi", `Mulai produksi ${code}?`, [
+        { text: "Batal", style: "cancel", onPress: () => resolve(false) },
+        { text: "Mulai", onPress: () => resolve(true) },
+      ]);
+    });
+
+    if (!confirmed) {
       return;
     }
 
@@ -577,6 +615,18 @@ export default function OperatorRunning() {
             >
               {order?.quantity ||
                 0}
+            </Text>
+          </View>
+
+          <View style={styles.infoItem}>
+            <Text style={styles.infoLabel}>
+              Bahan
+            </Text>
+
+            <Text style={styles.infoValue}>
+              {order?.materialName
+                ? `${order.materialName} (${formatNumber(order.materialQty)} ${order.materialUnit})`
+                : "-"}
             </Text>
           </View>
 

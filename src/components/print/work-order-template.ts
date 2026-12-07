@@ -1,4 +1,5 @@
 // src/components/print/work-order-template.ts
+import { formatNumber } from "../../utils/format-number";
 
 export type WorkOrderPlanning = {
   id: string;
@@ -15,6 +16,9 @@ export type WorkOrderOrder = {
   orderCode?: string;
   customerName: string;
   product: string;
+  materialName?: string;
+  materialUnit?: string;
+  materialQty?: number;
   quantity: number;
   deadline?: string;
 };
@@ -812,6 +816,23 @@ export function generateWorkOrderHTML({
           </td>
 
         </tr>
+
+        <tr>
+
+          <td class="label">
+            Bahan
+          </td>
+
+          <td class="value">
+            ${escapeHTML(
+              order.materialName
+                ? `${order.materialName} (${formatNumber(order.materialQty)} ${order.materialUnit})`
+                : "-"
+            )}
+          </td>
+
+        </tr>
+
 
 
         <tr>

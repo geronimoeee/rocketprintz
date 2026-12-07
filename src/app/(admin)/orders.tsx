@@ -21,10 +21,12 @@ import {
 
 import {
   collection,
+  doc,
   getDocs,
   onSnapshot,
   query,
   serverTimestamp,
+  updateDoc,
   where
 } from "firebase/firestore";
 
@@ -63,6 +65,7 @@ interface Order {
   materialUnit: string;
   materialQty: number;
   materialPerPcs: number;
+  createdAt: number;
 }
 
 interface Material {
@@ -308,6 +311,18 @@ export default function AdminOrders() {
     (order) => order.id === editingId
   );
 
+  // Order selesai: produk, quantity, dan bahan dikunci
+  const completedLock =
+    !!editingOrder &&
+    getOrderStatus(editingOrder, planning) === "completed";
+
+  const isDone = (order: Order) =>
+    getOrderStatus(order, planning) === "completed" ? 1 : 0;
+
+  const sortedOrders = [...filteredOrders].sort(
+    (a, b) => isDone(a) - isDone(b) || b.createdAt - a.createdAt
+  );
+
   // Total bahan terpakai = quantity x pemakaian per 1 pcs
   const materialTotal =
     Math.round(
@@ -368,6 +383,10 @@ export default function AdminOrders() {
 
               materialPerPcs:
                 value.materialPerPcs ?? 0,
+
+              // order yang baru dibuat belum punya waktu server
+              createdAt:
+                value.createdAt?.toMillis?.() ?? Date.now(),
             };
           });
 
@@ -481,6 +500,34 @@ export default function AdminOrders() {
     // ----------------------------------------------
     // VALIDATION
     // ----------------------------------------------
+
+    // Order selesai hanya boleh dikoreksi nama dan deadline-nya
+    if (completedLock && editingId) {
+      if (!form.customerName.trim()) {
+        Alert.alert("Data belum lengkap", "Nama customer wajib diisi.");
+        return;
+      }
+
+      try {
+        setSaving(true);
+
+        await updateDoc(doc(db, "orders", editingId), {
+          customerName: form.customerName.trim(),
+          deadline: formatDateForInput(form.deadline),
+          updatedAt: serverTimestamp(),
+        });
+
+        setModalVisible(false);
+        setEditingId(null);
+      } catch (error) {
+        console.error("Save order error:", error);
+        Alert.alert("Error", "Gagal menyimpan order.");
+      } finally {
+        setSaving(false);
+      }
+
+      return;
+    }
 
     if (
       !form.customerName.trim() ||
@@ -693,7 +740,9 @@ export default function AdminOrders() {
 
       Alert.alert(
         "Error",
-        "Gagal menghapus order dan planning terkait."
+        error instanceof StockError
+          ? error.message
+          : "Gagal menghapus order dan planning terkait."
       );
     } finally {
       setDeleting(false);
@@ -707,6 +756,19 @@ export default function AdminOrders() {
   const deleteOrder = (
     order: Order
   ) => {
+    if (
+      planning.some(
+        (item) =>
+          item.orderId === order.id && item.status === "running"
+      )
+    ) {
+      Alert.alert(
+        "Produksi sedang berjalan",
+        "Order ini sedang diproduksi dan tidak dapat dihapus."
+      );
+      return;
+    }
+
     // ============================================
     // WEB
     // ============================================
@@ -1127,7 +1189,7 @@ export default function AdminOrders() {
       />
 
       <FlatList
-        data={filteredOrders}
+        data={sortedOrders}
         keyExtractor={(item) =>
           item.id
         }
@@ -1208,6 +1270,13 @@ export default function AdminOrders() {
                 false
               }
             >
+              {completedLock && (
+                <Text style={styles.lockNote}>
+                  Order sudah selesai. Produk, quantity, dan bahan
+                  dikunci. Untuk tambahan, buat order baru.
+                </Text>
+              )}
+
               {/* ==========================================
                   CUSTOMER
               ========================================== */}
@@ -1256,6 +1325,7 @@ export default function AdminOrders() {
                 style={
                   styles.input
                 }
+                editable={!completedLock}
                 placeholder="Contoh: Banner 3x1 m"
                 placeholderTextColor="#9CA3AF"
                 value={
@@ -1290,6 +1360,7 @@ export default function AdminOrders() {
                 }
                 placeholder="0"
                 placeholderTextColor="#9CA3AF"
+                editable={!completedLock}
                 keyboardType="numeric"
                 value={
                   form.quantity
@@ -1315,6 +1386,7 @@ export default function AdminOrders() {
 
               <Pressable
                 style={styles.pickerSelector}
+                disabled={completedLock}
                 onPress={() =>
                   setMaterialPickerVisible(
                     !materialPickerVisible
@@ -1396,6 +1468,7 @@ export default function AdminOrders() {
                 style={styles.input}
                 placeholder="0"
                 placeholderTextColor="#9CA3AF"
+                editable={!completedLock}
                 keyboardType="decimal-pad"
                 value={form.materialPerPcs}
                 onChangeText={(value) =>
@@ -1923,6 +1996,15 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#DC2626",
     marginBottom: 6,
+  },
+
+  lockNote: {
+    fontSize: 13,
+    color: "#92400E",
+    backgroundColor: "#FEF3C7",
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 8,
   },
 
   materialTotal: {
