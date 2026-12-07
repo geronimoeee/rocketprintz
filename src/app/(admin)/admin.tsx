@@ -551,16 +551,12 @@ function ProductionCard({
       <View style={styles.progressSection}>
         <View style={styles.progressHeader}>
           <Text style={styles.progressLabel}>
-            Progres produksi
+            Status produksi
           </Text>
 
           <Text style={styles.progressPercent}>
             Aktif
           </Text>
-        </View>
-
-        <View style={styles.progressTrack}>
-          <View style={styles.progressFill} />
         </View>
       </View>
 

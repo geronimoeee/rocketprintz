@@ -189,10 +189,6 @@ export default function SupervisorRunning() {
                       Aktif
                     </Text>
                   </View>
-
-                  <View style={styles.progressBackground}>
-                    <View style={styles.progressBar} />
-                  </View>
                 </View>
 
                 <View style={styles.divider} />

@@ -19,11 +19,15 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   onSnapshot,
+  query,
   updateDoc,
+  where,
 } from "firebase/firestore";
 
 import SearchBar, { matchesSearch } from "../../components/SearchBar";
+import { useAuth } from "../../contexts/AuthContext";
 import { db } from "../../firebase/config";
 
 interface UserProfile {
@@ -35,7 +39,18 @@ interface UserProfile {
 
 const roles = ["admin", "operator", "supervisor"] as const;
 
+// Jumlah tugas produksi yang belum selesai milik seorang operator
+const countActiveTasks = async (userId: string) => {
+  const snapshot = await getDocs(
+    query(collection(db, "planning"), where("operatorId", "==", userId))
+  );
+
+  return snapshot.docs.filter((item) => item.data().status !== "completed")
+    .length;
+};
+
 export default function AdminUsers() {
+  const { profile } = useAuth();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -135,8 +150,28 @@ export default function AdminUsers() {
       return;
     }
 
+    if (selectedUser.id === profile?.uid && role !== "admin") {
+      Alert.alert(
+        "Tidak diizinkan",
+        "Kamu tidak bisa menurunkan peran akunmu sendiri."
+      );
+      return;
+    }
+
     try {
       setSaving(true);
+
+      if (selectedUser.role === "operator" && role !== "operator") {
+        const tasks = await countActiveTasks(selectedUser.id);
+
+        if (tasks > 0) {
+          Alert.alert(
+            "Tidak diizinkan",
+            `Operator ini masih punya ${tasks} tugas belum selesai. Pindahkan dulu di menu Planning.`
+          );
+          return;
+        }
+      }
 
       await updateDoc(doc(db, "users", selectedUser.id), {
         name: name.trim(),
@@ -164,6 +199,11 @@ export default function AdminUsers() {
   const deleteUserProfile = (user: UserProfile) => {
     // Jangan izinkan delete ketika proses delete sedang berjalan
     if (deletingId) return;
+
+    if (user.id === profile?.uid) {
+      Alert.alert("Tidak diizinkan", "Kamu tidak bisa menghapus akunmu sendiri.");
+      return;
+    }
 
     /*
      * ===================================================
@@ -220,6 +260,16 @@ export default function AdminUsers() {
 
     try {
       setDeletingId(user.id);
+
+      const tasks = await countActiveTasks(user.id);
+
+      if (tasks > 0) {
+        Alert.alert(
+          "Tidak diizinkan",
+          `${user.name} masih punya ${tasks} tugas belum selesai. Pindahkan dulu di menu Planning.`
+        );
+        return;
+      }
 
       await deleteDoc(doc(db, "users", user.id));
 

@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 
+import { useAuth } from "../../contexts/AuthContext";
 import { db } from "../../firebase/config";
 
 type PlanningItem = {
@@ -35,6 +36,19 @@ type Order = {
 };
 
 export default function OperatorDashboard() {
+  const { profile } = useAuth();
+  const [materialCount, setMaterialCount] = useState(0);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, "materials"),
+        (snapshot) => setMaterialCount(snapshot.size),
+        (error) => console.error("Materials error:", error)
+      ),
+    []
+  );
+
   const { width } = useWindowDimensions();
   const isDesktop = width >= 900;
 
@@ -81,15 +95,20 @@ export default function OperatorDashboard() {
     };
   }, []);
 
-  const running = planning.filter(
+  // Hanya tugas milik operator yang sedang login
+  const myPlanning = planning.filter(
+    (item) => item.operatorId === profile?.uid
+  );
+
+  const running = myPlanning.filter(
     (item) => item.status === "running"
   );
 
-  const completed = planning.filter(
+  const completed = myPlanning.filter(
     (item) => item.status === "completed"
   );
 
-  const planned = planning.filter(
+  const planned = myPlanning.filter(
     (item) => item.status === "planned"
   );
 
@@ -157,7 +176,7 @@ export default function OperatorDashboard() {
         <StatCard
           icon="calendar-outline"
           label="Planning"
-          value={planning.length}
+          value={myPlanning.length}
           description={`${planned.length} direncanakan`}
           onPress={() =>
             router.push("/(operator)/planning")
@@ -180,14 +199,14 @@ export default function OperatorDashboard() {
           value={completed.length}
           description="Selesai diproduksi"
           onPress={() =>
-            router.push("/(operator)/running")
+            router.push("/(operator)/planning")
           }
         />
 
         <StatCard
           icon="layers-outline"
           label="Materials"
-          value={orders.length}
+          value={materialCount}
           description="Bahan produksi"
           onPress={() =>
             router.push("/(operator)/materials")
@@ -425,16 +444,12 @@ function ProductionCard({
       <View style={styles.progressSection}>
         <View style={styles.progressHeader}>
           <Text style={styles.progressLabel}>
-            Progres produksi
+            Status produksi
           </Text>
 
           <Text style={styles.progressPercent}>
             Aktif
           </Text>
-        </View>
-
-        <View style={styles.progressTrack}>
-          <View style={styles.progressFill} />
         </View>
       </View>
 

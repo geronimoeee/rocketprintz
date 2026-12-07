@@ -32,3 +32,15 @@ export const isProductionStarted = (
       item.orderId === orderId &&
       (item.status === "running" || item.status === "completed")
   );
+
+// true jika deadline (YYYY-MM-DD) sudah lewat dan order belum selesai.
+export const isOverdue = (deadline: string | undefined, status: string) => {
+  const now = new Date();
+  const today = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+
+  return !!deadline && status !== "completed" && deadline < today;
+};

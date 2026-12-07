@@ -37,6 +37,7 @@ import {
 } from "../../utils/order-stock";
 import {
   getOrderStatus,
+  isOverdue,
   isProductionStarted,
 } from "../../utils/order-status";
 
@@ -505,12 +506,21 @@ export default function AdminOrders() {
       Number(form.quantity);
 
     if (
-      !Number.isInteger(quantityNumber) ||
+      isNaN(quantityNumber) ||
       quantityNumber <= 0
     ) {
       Alert.alert(
         "Quantity tidak valid",
-        "Quantity harus berupa angka bulat lebih dari 0."
+        "Quantity harus berupa angka lebih dari 0."
+      );
+
+      return;
+    }
+
+    if (!Number.isInteger(quantityNumber)) {
+      Alert.alert(
+        "Quantity tidak valid",
+        "Quantity harus berupa angka bulat."
       );
 
       return;
@@ -921,6 +931,10 @@ export default function AdminOrders() {
         >
           {item.product}
         </Text>
+
+        {isOverdue(item.deadline, getOrderStatus(item, planning)) && (
+          <Text style={styles.overdue}>Terlambat dari deadline</Text>
+        )}
 
         {!!item.materialId && (
           <Text style={styles.materialLine}>
@@ -1986,6 +2000,13 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: "#4B5563",
     marginVertical: 10,
+  },
+
+  overdue: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#DC2626",
+    marginBottom: 6,
   },
 
   materialLine: {

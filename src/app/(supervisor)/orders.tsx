@@ -17,7 +17,7 @@ import {
 } from "react-native";
 import SearchBar, { matchesSearch } from "../../components/SearchBar";
 import { db } from "../../firebase/config";
-import { getOrderStatus } from "../../utils/order-status";
+import { getOrderStatus, isOverdue } from "../../utils/order-status";
 
 type Order = {
   id: string;
@@ -246,6 +246,12 @@ export default function SupervisorOrders() {
                 <Text style={styles.product}>
                   {order.product || "-"}
                 </Text>
+
+                {isOverdue(order.deadline, getOrderStatus(order, planning)) && (
+                  <Text style={[styles.label, { color: "#DC2626" }]}>
+                    Terlambat dari deadline
+                  </Text>
+                )}
 
                 {!!order.materialName && (
                   <Text style={styles.label}>

@@ -17,13 +17,17 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocs,
   onSnapshot,
+  query,
+  runTransaction,
   serverTimestamp,
-  updateDoc,
+  where,
 } from "firebase/firestore";
 
 import SearchBar, { matchesSearch } from "../../components/SearchBar";
 import { db } from "../../firebase/config";
+import { getOrderStatus } from "../../utils/order-status";
 
 interface Material {
   id: string;
@@ -52,6 +56,8 @@ export default function AdminMaterials() {
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(initialForm);
+  // Stok saat form edit dibuka, untuk mendeteksi perubahan oleh order
+  const [openedStock, setOpenedStock] = useState(0);
 
   useEffect(() => {
     const materialsRef = collection(db, "materials");
@@ -92,6 +98,7 @@ export default function AdminMaterials() {
 
   const openEdit = (material: Material) => {
     setEditingId(material.id);
+    setOpenedStock(material.stock);
     setForm({
       name: material.name,
       stock: String(material.stock),
@@ -138,7 +145,34 @@ export default function AdminMaterials() {
       };
 
       if (editingId) {
-        await updateDoc(doc(db, "materials", editingId), data);
+        const ref = doc(db, "materials", editingId);
+
+        const conflict = await runTransaction(db, async (tx) => {
+          const current = Number((await tx.get(ref)).data()?.stock ?? 0);
+
+          // Stok tidak diubah di form: pertahankan stok terbaru
+          if (stockNumber === openedStock) {
+            const { stock, ...rest } = data;
+            tx.update(ref, rest);
+            return null;
+          }
+
+          // Stok diubah di form, tetapi sudah berubah di database
+          if (current !== openedStock) {
+            return current;
+          }
+
+          tx.update(ref, data);
+          return null;
+        });
+
+        if (conflict !== null) {
+          Alert.alert(
+            "Stok sudah berubah",
+            `Stok terbaru ${conflict} ${data.unit}. Tutup form, buka Edit lagi, lalu ubah stok.`
+          );
+          return;
+        }
       } else {
         await addDoc(collection(db, "materials"), {
           ...data,
@@ -165,6 +199,28 @@ export default function AdminMaterials() {
         style: "destructive",
         onPress: async () => {
           try {
+            // Bahan yang dipakai order belum selesai tidak boleh dihapus
+            const [used, planning] = await Promise.all([
+              getDocs(query(collection(db, "orders"), where("materialId", "==", id))),
+              getDocs(collection(db, "planning")),
+            ]);
+            const planningData = planning.docs.map((item) => item.data());
+            const active = used.docs.filter(
+              (item) =>
+                getOrderStatus(
+                  { id: item.id, status: item.data().status },
+                  planningData
+                ) !== "completed"
+            );
+
+            if (active.length > 0) {
+              Alert.alert(
+                "Bahan tidak bisa dihapus",
+                `Masih dipakai order: ${active.map((item) => item.data().orderCode).join(", ")}.`
+              );
+              return;
+            }
+
             await deleteDoc(doc(db, "materials", id));
           } catch (error) {
             console.error(error);

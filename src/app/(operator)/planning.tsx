@@ -161,11 +161,7 @@ export default function OperatorPlanning() {
      */
 
     return plannings.filter((item) => {
-      return (
-        item.operatorId === profile.uid ||
-        item.operatorId === profile.email ||
-        item.operatorName === profile.name
-      );
+      return item.operatorId === profile.uid;
     });
   }, [plannings, profile]);
 
