@@ -5,9 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  FlatList,
   Platform,
   RefreshControl,
+  ScrollView,
   SafeAreaView,
   StyleSheet,
   Text,
@@ -825,12 +825,18 @@ export default function OperatorRunning() {
     <SafeAreaView
       style={styles.safeArea}
     >
-      <View
-        style={[
-          styles.container,
-          isDesktop &&
-            styles.containerDesktop,
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isDesktop && styles.containerDesktop,
         ]}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+          />
+        }
       >
         {/* HEADER */}
 
@@ -1042,24 +1048,7 @@ export default function OperatorRunning() {
               </Text>
             </View>
           )}
-
-        {/* Hidden FlatList hanya untuk
-            refresh gesture pada mobile */}
-
-        <FlatList
-          data={[]}
-          keyExtractor={() => ""}
-          renderItem={() => null}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={
-                handleRefresh
-              }
-            />
-          }
-        />
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -1074,6 +1063,18 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 16,
     paddingTop: 16,
+  },
+
+  scroll: {
+    flex: 1,
+  },
+
+  scrollContent: {
+    flexGrow: 1,
+    width: "100%",
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 24,
   },
 
   containerDesktop: {

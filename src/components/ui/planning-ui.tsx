@@ -1879,7 +1879,7 @@ const styles = StyleSheet.create({
 
   listMobile: {
     paddingHorizontal: 14,
-    paddingBottom: 110,
+    paddingBottom: 32,
     gap: 12,
   },
 
