@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
-  Platform,
   SafeAreaView,
   useWindowDimensions,
 } from "react-native";
@@ -83,6 +82,10 @@ export default function PlanningPage() {
 
   const [showDatePicker, setShowDatePicker] =
     useState(false);
+
+  // Status planning saat form edit dibuka
+  const [originalStatus, setOriginalStatus] =
+    useState<PlanningStatus>("planned");
 
   const [activePicker, setActivePicker] =
     useState<
@@ -183,6 +186,11 @@ export default function PlanningPage() {
             }
           }
 
+          // Order yang sudah selesai tidak direncanakan ulang
+          if ((order as { status?: string }).status === "completed") {
+            return false;
+          }
+
           return !planning.some(
             (item) =>
               item.orderId ===
@@ -256,6 +264,7 @@ export default function PlanningPage() {
     setOperatorId("");
     setScheduledDate(parseLocalDate(formatLocalDate(new Date())));
     setStatus("planned");
+    setOriginalStatus("planned");
     setShowDatePicker(false);
     setActivePicker(null);
   };
@@ -315,6 +324,26 @@ export default function PlanningPage() {
       return;
     }
 
+    const current = planning.find(
+      (item) => item.id === editingId
+    );
+
+    if (current?.status === "completed") {
+      Alert.alert(
+        "Planning sudah selesai",
+        "Produksi yang sudah selesai tidak dapat diubah."
+      );
+      return;
+    }
+
+    if (current?.status === "running" && current.orderId !== orderId) {
+      Alert.alert(
+        "Produksi sedang berjalan",
+        "Order tidak dapat diganti selama produksi berjalan."
+      );
+      return;
+    }
+
     try {
       // ================================================
       // CEGAH DUPLICATE
@@ -370,7 +399,14 @@ export default function PlanningPage() {
             scheduledDate
           ),
 
-        status,
+        // Status hanya ditulis untuk planning baru, atau saat Admin
+        // mengembalikan produksi berjalan ke Direncanakan. Status
+        // lainnya diubah oleh Operator.
+        ...(!editingId
+          ? { status: "planned" }
+          : status !== originalStatus
+            ? { status }
+            : {}),
 
         updatedAt:
           serverTimestamp(),
@@ -421,6 +457,15 @@ export default function PlanningPage() {
   const editPlanning = (
     item: PlanningUIItem
   ) => {
+    if (item.status === "completed") {
+      Alert.alert(
+        "Planning sudah selesai",
+        "Produksi yang sudah selesai tidak dapat diubah."
+      );
+      return;
+    }
+
+    setOriginalStatus(item.status);
     setEditingId(item.id);
     setOrderId(item.orderId);
     setMachine(item.machine);
@@ -450,6 +495,17 @@ export default function PlanningPage() {
   const deletePlanning = (
     id: string
   ) => {
+    // Planning yang sedang berjalan tidak boleh dihapus
+    if (
+      planning.find((item) => item.id === id)?.status === "running"
+    ) {
+      Alert.alert(
+        "Produksi sedang berjalan",
+        "Tunggu sampai selesai, atau ubah dulu ke Direncanakan lewat Edit."
+      );
+      return;
+    }
+
     const remove = async () => {
       try {
         const target = planning.find(
@@ -459,17 +515,13 @@ export default function PlanningPage() {
         const batch = writeBatch(db);
 
         if (
-          target &&
-          target.status !== "planned" &&
+          target?.status === "completed" &&
           orders.some((order) => order.id === target.orderId)
         ) {
           batch.update(
             doc(db, "orders", target.orderId),
             {
-              status:
-                target.status === "completed"
-                  ? "completed"
-                  : "processing",
+              status: "completed",
               updatedAt: serverTimestamp(),
             }
           );
@@ -496,33 +548,7 @@ export default function PlanningPage() {
       }
     };
 
-    if (
-      Platform.OS === "web"
-    ) {
-      if (
-        window.confirm(
-          "Hapus planning ini?"
-        )
-      ) {
-        remove();
-      }
-    } else {
-      Alert.alert(
-        "Hapus Planning",
-        "Apakah Anda yakin ingin menghapus planning ini?",
-        [
-          {
-            text: "Batal",
-            style: "cancel",
-          },
-          {
-            text: "Hapus",
-            style: "destructive",
-            onPress: remove,
-          },
-        ]
-      );
-    }
+    remove();
   };
 
   // ====================================================
@@ -559,6 +585,7 @@ export default function PlanningPage() {
           scheduledDate
         }
         status={status}
+        canRevert={!!editingId && originalStatus === "running"}
 
         showDatePicker={
           showDatePicker

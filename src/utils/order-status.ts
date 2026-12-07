@@ -19,6 +19,13 @@ export const getOrderStatus = <T extends string = string>(
     return "completed" as T;
   }
 
+  // Planning ada tetapi belum dimulai
+  if (related.length > 0) {
+    return "pending" as T;
+  }
+
+  // Tanpa planning: pakai status yang tersimpan (data lama atau
+  // riwayat order yang planning-nya sudah dihapus)
   return (order.status || "pending") as T;
 };
 

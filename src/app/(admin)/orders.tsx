@@ -39,7 +39,6 @@ import {
 import {
   getOrderStatus,
   isOverdue,
-  isProductionStarted,
 } from "../../utils/order-status";
 
 // ======================================================
@@ -242,9 +241,6 @@ export default function AdminOrders() {
   const [showDatePicker, setShowDatePicker] =
     useState(false);
 
-  const [statusPickerVisible, setStatusPickerVisible] =
-    useState(false);
-
   const [materialPickerVisible, setMaterialPickerVisible] =
     useState(false);
 
@@ -319,20 +315,6 @@ export default function AdminOrders() {
         parseNumber(form.materialPerPcs) *
         1000
     ) / 1000;
-
-  // Status terkunci setelah operator memulai produksi
-  const statusLocked =
-    editingId !== null &&
-    isProductionStarted(editingId, planning);
-
-  const shownStatus =
-    statusLocked && editingOrder
-      ? getOrderStatus<OrderStatus>(editingOrder, planning)
-      : form.status;
-
-  // ====================================================
-  // FIRESTORE LISTENER
-  // ====================================================
 
   useEffect(() => {
     const ordersRef = collection(
@@ -421,8 +403,6 @@ export default function AdminOrders() {
       ...initialForm,
       deadline: new Date(),
     });
-
-    setStatusPickerVisible(false);
     setMaterialPickerVisible(false);
     setShowDatePicker(false);
 
@@ -469,8 +449,6 @@ export default function AdminOrders() {
       status:
         order.status,
     });
-
-    setStatusPickerVisible(false);
     setMaterialPickerVisible(false);
     setShowDatePicker(false);
 
@@ -493,7 +471,6 @@ export default function AdminOrders() {
 
     setEditingId(null);
     setShowDatePicker(false);
-    setStatusPickerVisible(false);
   };
 
   // ====================================================
@@ -620,9 +597,6 @@ export default function AdminOrders() {
         deadline:
           formattedDeadline,
 
-        status:
-          form.status,
-
         ...(form.materialId
           ? {
               materialPerPcs: parseNumber(
@@ -642,10 +616,13 @@ export default function AdminOrders() {
       await saveOrderWithStock(db, {
         orderId: editingId,
 
+        // Status order baru selalu pending; saat edit, status
+        // tersimpan tidak diubah
         data: editingId
           ? orderData
           : {
               ...orderData,
+              status: "pending",
               orderCode:
                 await generateUniqueOrderCode(),
             },
@@ -667,7 +644,6 @@ export default function AdminOrders() {
 
       setEditingId(null);
       setShowDatePicker(false);
-      setStatusPickerVisible(false);
     } catch (error) {
       console.error(
         "Save order error:",
@@ -1537,106 +1513,6 @@ export default function AdminOrders() {
                 </>
               )}
 
-              {/* ==========================================
-                  STATUS
-              ========================================== */}
-
-              <Text
-                style={
-                  styles.inputLabel
-                }
-              >
-                Status Order
-              </Text>
-
-              <Pressable
-                style={
-                  styles.pickerSelector
-                }
-                disabled={statusLocked}
-                onPress={() =>
-                  setStatusPickerVisible(
-                    !statusPickerVisible
-                  )
-                }
-              >
-                <Text
-                  style={
-                    styles.pickerSelectorText
-                  }
-                >
-                  {
-                    STATUS_OPTIONS.find(
-                      (s) =>
-                        s.value ===
-                        shownStatus
-                    )?.label
-                  }
-                  {statusLocked
-                    ? " (mengikuti produksi)"
-                    : ""}
-                </Text>
-              </Pressable>
-
-              {/* STATUS OPTIONS */}
-
-              {statusPickerVisible && (
-                <View
-                  style={
-                    styles.statusOptionsContainer
-                  }
-                >
-                  {STATUS_OPTIONS.map(
-                    (opt) => (
-                      <Pressable
-                        key={
-                          opt.value
-                        }
-                        style={[
-                          styles.statusOptionItem,
-                          form.status ===
-                            opt.value &&
-                            styles.statusOptionActive,
-                        ]}
-                        onPress={() => {
-                          setForm({
-                            ...form,
-                            status:
-                              opt.value,
-                          });
-
-                          setStatusPickerVisible(
-                            false
-                          );
-                        }}
-                      >
-                        <View
-                          style={[
-                            styles.statusDot,
-                            {
-                              backgroundColor:
-                                opt.color,
-                            },
-                          ]}
-                        />
-
-                        <Text
-                          style={[
-                            styles.statusOptionText,
-                            form.status ===
-                              opt.value &&
-                              styles.statusOptionTextActive,
-                          ]}
-                        >
-                          {
-                            opt.label
-                          }
-                        </Text>
-                      </Pressable>
-                    )
-                  )}
-                </View>
-              )}
             </ScrollView>
 
             {/* ==========================================

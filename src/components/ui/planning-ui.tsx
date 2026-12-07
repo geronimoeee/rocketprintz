@@ -75,6 +75,7 @@ type Props = {
   operatorId: string;
   scheduledDate: Date;
   status: PlanningStatus;
+  canRevert: boolean;
 
   showDatePicker: boolean;
 
@@ -189,6 +190,7 @@ export default function PlanningUI({
   operatorId,
   scheduledDate,
   status,
+  canRevert,
 
   showDatePicker,
   activePicker,
@@ -1575,12 +1577,15 @@ export default function PlanningUI({
                   STATUS
               ================================================== */}
 
+              {canRevert && (
+                <>
+
               <Text
                 style={
                   styles.label
                 }
               >
-                Status Produksi
+                Status Produksi (koreksi salah tekan Mulai)
               </Text>
 
               <Pressable
@@ -1630,7 +1635,11 @@ export default function PlanningUI({
                     styles.dropdownContainer
                   }
                 >
-                  {STATUS_OPTIONS.map(
+                  {STATUS_OPTIONS.filter(
+                    (opt) =>
+                      opt.value === "planned" ||
+                      opt.value === "running"
+                  ).map(
                     (opt) => (
                       <Pressable
                         key={
@@ -1666,6 +1675,8 @@ export default function PlanningUI({
                     )
                   )}
                 </View>
+              )}
+                </>
               )}
 
               {/* ==================================================
