@@ -311,10 +311,20 @@ export default function AdminOrders() {
     (order) => order.id === editingId
   );
 
-  // Order selesai: produk, quantity, dan bahan dikunci
+  // Order yang sedang diproduksi atau selesai: produk, quantity,
+  // dan bahan dikunci
   const completedLock =
     !!editingOrder &&
     getOrderStatus(editingOrder, planning) === "completed";
+
+  const runningLock =
+    !!editingId &&
+    planning.some(
+      (item) =>
+        item.orderId === editingId && item.status === "running"
+    );
+
+  const contentLock = completedLock || runningLock;
 
   const isDone = (order: Order) =>
     getOrderStatus(order, planning) === "completed" ? 1 : 0;
@@ -501,10 +511,39 @@ export default function AdminOrders() {
     // VALIDATION
     // ----------------------------------------------
 
-    // Order selesai hanya boleh dikoreksi nama dan deadline-nya
-    if (completedLock && editingId) {
+    // Order terkunci hanya boleh dikoreksi nama dan deadline-nya
+    if (contentLock && editingId) {
       if (!form.customerName.trim()) {
         Alert.alert("Data belum lengkap", "Nama customer wajib diisi.");
+        return;
+      }
+
+      // Produksi bisa saja dimulai saat form ini masih terbuka
+      if (
+        editingOrder &&
+        (form.product.trim() !== editingOrder.product ||
+          Number(form.quantity) !== editingOrder.quantity ||
+          form.materialId !== (editingOrder.materialId || ""))
+      ) {
+        Alert.alert(
+          "Perubahan tidak disimpan",
+          "Produksi order ini sudah dimulai. Tutup form, lalu buka kembali."
+        );
+        return;
+      }
+
+      const lateRunning = planning.find(
+        (item) =>
+          item.orderId === editingId &&
+          item.status !== "completed" &&
+          item.scheduledDate > formatDateForInput(form.deadline)
+      );
+
+      if (lateRunning) {
+        Alert.alert(
+          "Deadline tidak valid",
+          `Produksi order ini dijadwalkan ${lateRunning.scheduledDate}. Ubah planning terlebih dahulu.`
+        );
         return;
       }
 
@@ -1270,10 +1309,11 @@ export default function AdminOrders() {
                 false
               }
             >
-              {completedLock && (
+              {contentLock && (
                 <Text style={styles.lockNote}>
-                  Order sudah selesai. Produk, quantity, dan bahan
-                  dikunci. Untuk tambahan, buat order baru.
+                  {completedLock
+                    ? "Order sudah selesai. Produk, quantity, dan bahan dikunci. Untuk tambahan, buat order baru."
+                    : "Order sedang diproduksi. Produk, quantity, dan bahan dikunci. Untuk mengubah, kembalikan dulu ke Direncanakan lewat menu Planning."}
                 </Text>
               )}
 
@@ -1325,7 +1365,7 @@ export default function AdminOrders() {
                 style={
                   styles.input
                 }
-                editable={!completedLock}
+                editable={!contentLock}
                 placeholder="Contoh: Banner 3x1 m"
                 placeholderTextColor="#9CA3AF"
                 value={
@@ -1360,7 +1400,7 @@ export default function AdminOrders() {
                 }
                 placeholder="0"
                 placeholderTextColor="#9CA3AF"
-                editable={!completedLock}
+                editable={!contentLock}
                 keyboardType="numeric"
                 value={
                   form.quantity
@@ -1386,7 +1426,7 @@ export default function AdminOrders() {
 
               <Pressable
                 style={styles.pickerSelector}
-                disabled={completedLock}
+                disabled={contentLock}
                 onPress={() =>
                   setMaterialPickerVisible(
                     !materialPickerVisible
@@ -1468,7 +1508,7 @@ export default function AdminOrders() {
                 style={styles.input}
                 placeholder="0"
                 placeholderTextColor="#9CA3AF"
-                editable={!completedLock}
+                editable={!contentLock}
                 keyboardType="decimal-pad"
                 value={form.materialPerPcs}
                 onChangeText={(value) =>
