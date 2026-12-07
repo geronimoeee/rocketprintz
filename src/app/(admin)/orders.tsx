@@ -20,20 +20,25 @@ import {
 } from "react-native";
 
 import {
-  addDoc,
   collection,
-  doc,
   getDocs,
   onSnapshot,
   query,
   serverTimestamp,
-  updateDoc,
-  where,
-  writeBatch
+  where
 } from "firebase/firestore";
 
 import SearchBar, { matchesSearch } from "../../components/SearchBar";
 import { db } from "../../firebase/config";
+import {
+  deleteOrderWithStock,
+  saveOrderWithStock,
+  StockError,
+} from "../../utils/order-stock";
+import {
+  getOrderStatus,
+  isProductionStarted,
+} from "../../utils/order-status";
 
 // ======================================================
 // TYPES
@@ -52,6 +57,17 @@ interface Order {
   quantity: number;
   deadline: string;
   status: OrderStatus;
+  materialId: string;
+  materialName: string;
+  materialUnit: string;
+  materialQty: number;
+}
+
+interface Material {
+  id: string;
+  name: string;
+  stock: number;
+  unit: string;
 }
 
 // ======================================================
@@ -92,6 +108,8 @@ const initialForm = {
   customerName: "",
   product: "",
   quantity: "",
+  materialId: "",
+  materialQty: "",
   deadline: new Date(),
   status: "pending" as OrderStatus,
 };
@@ -224,6 +242,83 @@ export default function AdminOrders() {
   const [statusPickerVisible, setStatusPickerVisible] =
     useState(false);
 
+  const [materialPickerVisible, setMaterialPickerVisible] =
+    useState(false);
+
+  // ====================================================
+  // DATA BAHAN DAN PLANNING
+  // ====================================================
+
+  const [materials, setMaterials] =
+    useState<Material[]>([]);
+
+  const [planning, setPlanning] =
+    useState<
+      { orderId: string; status: string; scheduledDate: string }[]
+    >([]);
+
+  useEffect(() => {
+    const unsubscribeMaterials = onSnapshot(
+      collection(db, "materials"),
+      (snapshot) => {
+        setMaterials(
+          snapshot.docs.map((item) => {
+            const value = item.data();
+
+            return {
+              id: item.id,
+              name: value.name ?? "",
+              stock: value.stock ?? 0,
+              unit: value.unit ?? "",
+            };
+          })
+        );
+      },
+      (error) => {
+        console.error("Firestore materials error:", error);
+      }
+    );
+
+    const unsubscribePlanning = onSnapshot(
+      collection(db, "planning"),
+      (snapshot) => {
+        setPlanning(
+          snapshot.docs.map((item) => ({
+            orderId: item.data().orderId ?? "",
+            status: item.data().status ?? "planned",
+            scheduledDate: item.data().scheduledDate ?? "",
+          }))
+        );
+      },
+      (error) => {
+        console.error("Firestore planning error:", error);
+      }
+    );
+
+    return () => {
+      unsubscribeMaterials();
+      unsubscribePlanning();
+    };
+  }, []);
+
+  const selectedMaterial = materials.find(
+    (material) => material.id === form.materialId
+  );
+
+  const editingOrder = orders.find(
+    (order) => order.id === editingId
+  );
+
+  // Status terkunci setelah operator memulai produksi
+  const statusLocked =
+    editingId !== null &&
+    isProductionStarted(editingId, planning);
+
+  const shownStatus =
+    statusLocked && editingOrder
+      ? getOrderStatus<OrderStatus>(editingOrder, planning)
+      : form.status;
+
   // ====================================================
   // FIRESTORE LISTENER
   // ====================================================
@@ -265,6 +360,18 @@ export default function AdminOrders() {
               status:
                 (value.status as OrderStatus) ??
                 "pending",
+
+              materialId:
+                value.materialId ?? "",
+
+              materialName:
+                value.materialName ?? "",
+
+              materialUnit:
+                value.materialUnit ?? "",
+
+              materialQty:
+                value.materialQty ?? 0,
             };
           });
 
@@ -302,6 +409,7 @@ export default function AdminOrders() {
     });
 
     setStatusPickerVisible(false);
+    setMaterialPickerVisible(false);
     setShowDatePicker(false);
 
     setModalVisible(true);
@@ -328,6 +436,14 @@ export default function AdminOrders() {
       quantity:
         String(order.quantity),
 
+      materialId:
+        order.materialId,
+
+      materialQty:
+        order.materialId
+          ? String(order.materialQty)
+          : "",
+
       deadline:
         isNaN(parsedDate.getTime())
           ? new Date()
@@ -338,6 +454,7 @@ export default function AdminOrders() {
     });
 
     setStatusPickerVisible(false);
+    setMaterialPickerVisible(false);
     setShowDatePicker(false);
 
     setModalVisible(true);
@@ -388,12 +505,61 @@ export default function AdminOrders() {
       Number(form.quantity);
 
     if (
-      isNaN(quantityNumber) ||
+      !Number.isInteger(quantityNumber) ||
       quantityNumber <= 0
     ) {
       Alert.alert(
         "Quantity tidak valid",
-        "Quantity harus berupa angka lebih dari 0."
+        "Quantity harus berupa angka bulat lebih dari 0."
+      );
+
+      return;
+    }
+
+    // Deadline tidak boleh dimajukan sebelum tanggal produksi
+    // yang sudah dijadwalkan
+    const lateSchedule = planning.find(
+      (item) =>
+        item.orderId === editingId &&
+        item.status !== "completed" &&
+        item.scheduledDate > formatDateForInput(form.deadline)
+    );
+
+    if (lateSchedule) {
+      Alert.alert(
+        "Deadline tidak valid",
+        `Produksi order ini dijadwalkan ${lateSchedule.scheduledDate}. Ubah planning terlebih dahulu.`
+      );
+
+      return;
+    }
+
+    // Bahan wajib untuk order baru. Order lama tanpa bahan
+    // masih boleh diedit tanpa memilih bahan.
+    const needsMaterial =
+      !editingId || !!editingOrder?.materialId;
+
+    if (needsMaterial && !form.materialId) {
+      Alert.alert(
+        "Data belum lengkap",
+        "Silakan pilih bahan."
+      );
+
+      return;
+    }
+
+    const materialQtyNumber = form.materialId
+      ? Number(form.materialQty.trim().replace(",", "."))
+      : 0;
+
+    if (
+      form.materialId &&
+      (!Number.isFinite(materialQtyNumber) ||
+        materialQtyNumber <= 0)
+    ) {
+      Alert.alert(
+        "Jumlah bahan tidak valid",
+        "Jumlah bahan terpakai harus berupa angka lebih dari 0."
       );
 
       return;
@@ -436,44 +602,23 @@ export default function AdminOrders() {
       };
 
       // ============================================
-      // EDIT EXISTING ORDER
+      // SIMPAN ORDER DAN KURANGI STOK BAHAN
       // ============================================
 
-      if (editingId) {
-        await updateDoc(
-          doc(
-            db,
-            "orders",
-            editingId
-          ),
-          orderData
-        );
-      }
+      await saveOrderWithStock(db, {
+        orderId: editingId,
 
-      // ============================================
-      // CREATE NEW ORDER
-      // ============================================
+        data: editingId
+          ? orderData
+          : {
+              ...orderData,
+              orderCode:
+                await generateUniqueOrderCode(),
+            },
 
-      else {
-        const orderCode =
-          await generateUniqueOrderCode();
-
-        await addDoc(
-          collection(
-            db,
-            "orders"
-          ),
-          {
-            ...orderData,
-
-            orderCode,
-
-            createdAt:
-              serverTimestamp(),
-          }
-        );
-
-      }
+        materialId: form.materialId,
+        materialQty: materialQtyNumber,
+      });
 
       // --------------------------------------------
       // CLOSE
@@ -495,10 +640,17 @@ export default function AdminOrders() {
         error
       );
 
-      Alert.alert(
-        "Error",
-        "Gagal menyimpan order."
-      );
+      if (error instanceof StockError) {
+        Alert.alert(
+          "Order tidak disimpan",
+          error.message
+        );
+      } else {
+        Alert.alert(
+          "Error",
+          "Gagal menyimpan order."
+        );
+      }
     } finally {
       setSaving(false);
     }
@@ -516,62 +668,9 @@ export default function AdminOrders() {
     try {
       setDeleting(true);
 
-      // ============================================
-      // CARI PLANNING YANG TERKAIT DENGAN ORDER
-      // ============================================
-
-      const planningRef =
-        collection(
-          db,
-          "planning"
-        );
-
-      const planningQuery =
-        query(
-          planningRef,
-          where(
-            "orderId",
-            "==",
-            id
-          )
-        );
-
-      const planningSnapshot =
-        await getDocs(
-          planningQuery
-        );
-
-      // ============================================
-      // BATCH DELETE
-      // ============================================
-
-      const batch =
-        writeBatch(db);
-
-      // Hapus semua planning terkait
-      planningSnapshot.docs.forEach(
-        (planningDoc) => {
-          batch.delete(
-            doc(
-              db,
-              "planning",
-              planningDoc.id
-            )
-          );
-        }
-      );
-
-      // Hapus order
-      batch.delete(
-        doc(
-          db,
-          "orders",
-          id
-        )
-      );
-
-      // Jalankan semua penghapusan
-      await batch.commit();
+      // Hapus order, planning terkait, dan kembalikan
+      // stok bahan jika produksi belum dimulai
+      await deleteOrderWithStock(db, id);
 
       // Tutup modal web
       setDeleteModalVisible(false);
@@ -807,7 +906,7 @@ export default function AdminOrders() {
           </View>
 
           {renderStatusBadge(
-            item.status
+            getOrderStatus<OrderStatus>(item, planning)
           )}
         </View>
 
@@ -822,6 +921,13 @@ export default function AdminOrders() {
         >
           {item.product}
         </Text>
+
+        {!!item.materialId && (
+          <Text style={styles.materialLine}>
+            Bahan: {item.materialName} ({item.materialQty}{" "}
+            {item.materialUnit})
+          </Text>
+        )}
 
         {/* ============================================
             DETAILS
@@ -1186,6 +1292,98 @@ export default function AdminOrders() {
               />
 
               {/* ==========================================
+                  BAHAN
+              ========================================== */}
+
+              <Text style={styles.inputLabel}>
+                Bahan
+              </Text>
+
+              <Pressable
+                style={styles.pickerSelector}
+                onPress={() =>
+                  setMaterialPickerVisible(
+                    !materialPickerVisible
+                  )
+                }
+              >
+                <Text style={styles.pickerSelectorText}>
+                  {selectedMaterial
+                    ? `${selectedMaterial.name} (sisa ${selectedMaterial.stock} ${selectedMaterial.unit})`
+                    : form.materialId
+                      ? "Bahan sudah dihapus"
+                      : "Pilih bahan"}
+                </Text>
+              </Pressable>
+
+              {materialPickerVisible && (
+                <View style={styles.statusOptionsContainer}>
+                  {materials.length === 0 && (
+                    <Text style={styles.materialEmpty}>
+                      Belum ada data bahan. Tambahkan di menu Materials.
+                    </Text>
+                  )}
+
+                  {materials.map((material) => {
+                    // Bahan habis tidak dapat dipilih, kecuali
+                    // bahan yang sudah dipakai order ini
+                    const empty =
+                      material.stock <= 0 &&
+                      material.id !== editingOrder?.materialId;
+
+                    return (
+                      <Pressable
+                        key={material.id}
+                        disabled={empty}
+                        style={[
+                          styles.statusOptionItem,
+                          form.materialId === material.id &&
+                            styles.statusOptionActive,
+                          empty && styles.materialDisabled,
+                        ]}
+                        onPress={() => {
+                          setForm({
+                            ...form,
+                            materialId: material.id,
+                          });
+
+                          setMaterialPickerVisible(false);
+                        }}
+                      >
+                        <Text style={styles.statusOptionText}>
+                          {material.name} -{" "}
+                          {empty
+                            ? "Habis"
+                            : `sisa ${material.stock} ${material.unit}`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+
+              <Text style={styles.inputLabel}>
+                Jumlah Bahan Terpakai
+                {selectedMaterial
+                  ? ` (${selectedMaterial.unit})`
+                  : ""}
+              </Text>
+
+              <TextInput
+                style={styles.input}
+                placeholder="0"
+                placeholderTextColor="#9CA3AF"
+                keyboardType="numeric"
+                value={form.materialQty}
+                onChangeText={(value) =>
+                  setForm({
+                    ...form,
+                    materialQty: value,
+                  })
+                }
+              />
+
+              {/* ==========================================
                   DEADLINE
               ========================================== */}
 
@@ -1301,6 +1499,7 @@ export default function AdminOrders() {
                 style={
                   styles.pickerSelector
                 }
+                disabled={statusLocked}
                 onPress={() =>
                   setStatusPickerVisible(
                     !statusPickerVisible
@@ -1316,9 +1515,12 @@ export default function AdminOrders() {
                     STATUS_OPTIONS.find(
                       (s) =>
                         s.value ===
-                        form.status
+                        shownStatus
                     )?.label
                   }
+                  {statusLocked
+                    ? " (mengikuti produksi)"
+                    : ""}
                 </Text>
               </Pressable>
 
@@ -1504,7 +1706,9 @@ export default function AdminOrders() {
             >
               Order ini dan planning
               yang terkait akan ikut
-              dihapus. Apakah kamu
+              dihapus. Stok bahan
+              dikembalikan jika produksi
+              belum dimulai. Apakah kamu
               yakin?
             </Text>
 
@@ -1782,6 +1986,21 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: "#4B5563",
     marginVertical: 10,
+  },
+
+  materialLine: {
+    fontSize: 13,
+    color: "#6B7280",
+    marginBottom: 10,
+  },
+
+  materialEmpty: {
+    padding: 12,
+    color: "#6B7280",
+  },
+
+  materialDisabled: {
+    opacity: 0.45,
   },
 
   // ====================================================

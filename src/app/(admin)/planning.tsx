@@ -10,11 +10,11 @@ import {
 import {
   addDoc,
   collection,
-  deleteDoc,
   doc,
   onSnapshot,
   serverTimestamp,
   updateDoc,
+  writeBatch,
 } from "firebase/firestore";
 
 import { db } from "../../firebase/config";
@@ -452,13 +452,38 @@ export default function PlanningPage() {
   ) => {
     const remove = async () => {
       try {
-        await deleteDoc(
+        const target = planning.find(
+          (item) => item.id === id
+        );
+
+        const batch = writeBatch(db);
+
+        if (
+          target &&
+          target.status !== "planned" &&
+          orders.some((order) => order.id === target.orderId)
+        ) {
+          batch.update(
+            doc(db, "orders", target.orderId),
+            {
+              status:
+                target.status === "completed"
+                  ? "completed"
+                  : "processing",
+              updatedAt: serverTimestamp(),
+            }
+          );
+        }
+
+        batch.delete(
           doc(
             db,
             "planning",
             id
           )
         );
+
+        await batch.commit();
       } catch (error) {
         console.error(
           error

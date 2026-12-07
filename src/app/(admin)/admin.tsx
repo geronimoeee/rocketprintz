@@ -15,6 +15,7 @@ import {
 } from "react-native";
 
 import { db } from "../../firebase/config";
+import { getOrderStatus } from "../../utils/order-status";
 
 type Order = {
   id: string;
@@ -141,11 +142,11 @@ export default function AdminDashboard() {
     (item) => item.status === "planned"
   );
 
-  const pendingOrders = orders.filter(
-    (order) =>
-      order.status === "pending" ||
-      order.status === "waiting"
-  );
+  const pendingOrders = orders.filter((order) => {
+    const status = getOrderStatus(order, planning);
+
+    return status === "pending" || status === "waiting";
+  });
 
   const lowStockMaterials = materials.filter(
     (material) => material.stock <= (material.minimumStock ?? 0)

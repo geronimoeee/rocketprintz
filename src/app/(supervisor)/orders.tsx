@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import SearchBar, { matchesSearch } from "../../components/SearchBar";
 import { db } from "../../firebase/config";
+import { getOrderStatus } from "../../utils/order-status";
 
 type Order = {
   id: string;
@@ -27,6 +28,9 @@ type Order = {
   deadline: string;
   status: string;
   createdAt?: any;
+  materialName?: string;
+  materialUnit?: string;
+  materialQty?: number;
 };
 
 export default function SupervisorOrders() {
@@ -36,6 +40,23 @@ export default function SupervisorOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [planning, setPlanning] = useState<
+    { orderId?: string; status?: string }[]
+  >([]);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, "planning"),
+        (snapshot) => {
+          setPlanning(snapshot.docs.map((item) => item.data()));
+        },
+        (error) => {
+          console.error("Load planning error:", error);
+        }
+      ),
+    []
+  );
 
   const filteredOrders = orders.filter((order) =>
     matchesSearch(search, order.orderCode, order.customerName, order.product)
@@ -207,11 +228,11 @@ export default function SupervisorOrders() {
                   <View
                     style={[
                       styles.status,
-                      getStatusStyle(order.status),
+                      getStatusStyle(getOrderStatus(order, planning)),
                     ]}
                   >
                     <Text style={styles.statusText}>
-                      {getStatusLabel(order.status)}
+                      {getStatusLabel(getOrderStatus(order, planning))}
                     </Text>
                   </View>
                 </View>
@@ -225,6 +246,13 @@ export default function SupervisorOrders() {
                 <Text style={styles.product}>
                   {order.product || "-"}
                 </Text>
+
+                {!!order.materialName && (
+                  <Text style={styles.label}>
+                    Bahan: {order.materialName} ({order.materialQty}{" "}
+                    {order.materialUnit})
+                  </Text>
+                )}
 
                 {/* DIVIDER */}
                 <View style={styles.divider} />
