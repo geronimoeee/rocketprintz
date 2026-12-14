@@ -1,73 +1,90 @@
+<div align="center">
+
 # RocketPrintz
 
-Sistem Informasi Manajemen Produksi dan Persediaan Bahan Baku untuk **Rocket Printz**, usaha percetakan, sablon, konveksi, dan merchandise. Aplikasi ini dibuat dalam rangka Kerja Praktik Program Studi Teknik Informatika, Universitas Pamulang.
+[![Website](https://img.shields.io/badge/WEBSITE-rocketprintz.my.id-d2ff00?style=for-the-badge&labelColor=111111)](https://rocketprintz.my.id)
 
-Versi web: **https://rocketprintz.my.id**
+![Expo](https://img.shields.io/badge/Expo-111111?style=flat-square&logo=expo&logoColor=d2ff00)
+![React Native](https://img.shields.io/badge/React%20Native-111111?style=flat-square&logo=react&logoColor=d2ff00)
+![TypeScript](https://img.shields.io/badge/TypeScript-111111?style=flat-square&logo=typescript&logoColor=d2ff00)
+![Firebase](https://img.shields.io/badge/Firebase-111111?style=flat-square&logo=firebase&logoColor=d2ff00)
+![Vercel](https://img.shields.io/badge/Vercel-111111?style=flat-square&logo=vercel&logoColor=d2ff00)
 
-## Fitur
+**Production management and raw material inventory system for a printing business.**
 
-Sistem mencakup tiga proses: **order management**, **production planning**, dan **inventory management**, dengan tiga peran pengguna.
+</div>
 
-| Peran | Hak akses |
+---
+Built for **Rocket Printz** (printing, screen printing, apparel and merchandise) as an internship project (Kerja Praktik), Informatics Engineering, Universitas Pamulang.
+
+## Screenshots
+
+<img src="docs/screenshots/dashboard.png" alt="Admin dashboard" width="100%">
+
+| Orders | Production planning |
+| :---: | :---: |
+| <img src="docs/screenshots/orders.png" alt="Orders" width="100%"> | <img src="docs/screenshots/planning.png" alt="Production planning" width="100%"> |
+
+| Materials | Login |
+| :---: | :---: |
+| <img src="docs/screenshots/materials.png" alt="Materials" width="100%"> | <img src="docs/screenshots/login.png" alt="Login" width="100%"> |
+
+## Features
+
+Three processes (**order management**, **production planning** and **inventory management**) and three roles:
+
+| Role | Access |
 | --- | --- |
-| **Admin** | Mengelola order, planning produksi, bahan produksi (stok dan minimum stok), serta data dan peran pengguna |
-| **Supervisor** | Memantau order, planning, dan produksi yang sedang berjalan secara real-time, serta mencetak Work Order |
-| **Operator** | Melihat jadwal planning miliknya, memulai dan menyelesaikan produksi, serta melihat stok bahan |
+| **Admin** | Manage orders, production planning, materials (stock and minimum stock), and users and their roles |
+| **Supervisor** | Monitor orders, planning and running production in real time, and print Work Orders |
+| **Operator** | See their own schedule, start and finish production, and check material stock |
 
-Fitur umum untuk semua peran: login memakai email atau nama pengguna, dashboard ringkasan, pencarian data, ubah nama dan password, serta logout. Setiap halaman hanya bisa dibuka oleh peran yang berhak.
+All roles can sign in with email or username, see a dashboard, search data, change their name and password, and sign out. Each page opens only for the roles allowed to use it.
 
-## Teknologi
+## Run it locally
 
-- [Expo](https://expo.dev) SDK 57 dan React Native (web dan Android), TypeScript
-- Expo Router untuk navigasi berbasis file
-- Firebase Authentication untuk login
-- Cloud Firestore sebagai basis data real-time
-- Vercel untuk hosting versi web
-
-## Menjalankan di komputer
-
-Prasyarat: **Node.js** versi LTS dan koneksi internet (aplikasi langsung terhubung ke Firebase project `rocketprintz`).
+Requires **Node.js** LTS and an internet connection (the app connects directly to the `rocketprintz` Firebase project).
 
 ```bash
 npm install
 npm run web
 ```
 
-Lalu buka alamat yang tampil di terminal (biasanya http://localhost:8081). Akun untuk pengujian setiap peran dilampirkan terpisah di laporan Kerja Praktik.
+Open the address shown in the terminal (usually http://localhost:8081). Test accounts for each role are attached separately to the internship report.
 
-Perintah lain:
-
-| Perintah | Fungsi |
+| Command | Purpose |
 | --- | --- |
-| `npm start` | Menjalankan Expo (web, Android, atau Expo Go) |
-| `npm run build` | Membuat versi web siap hosting ke folder `dist` |
-| `eas build -p android --profile preview` | Membuat file APK Android melalui EAS Build |
+| `npm start` | Run Expo (web, Android or Expo Go) |
+| `npm run build` | Build the web version into `dist` |
+| `eas build -p android --profile preview` | Build an Android APK with EAS Build |
 
-## Struktur folder
+## Structure
 
-```
+```text
 src/
-  app/                halaman (setiap file = satu halaman)
-    (auth)/           login
-    (admin)/          dashboard, orders, planning, materials, users
-    (supervisor)/     dashboard, orders, planning (cetak Work Order), running
-    (operator)/       dashboard, planning, running, materials
-    profile.tsx       profil
-    edit-profile.tsx  ubah nama dan password
-  components/         Header, Footer, SearchBar, template Work Order, komponen planning
-  contexts/           AuthContext: login, logout, profil, dan peran pengguna
-  firebase/           konfigurasi Firebase
-  utils/              web-alert (pesan dan konfirmasi di browser),
-                      role-route (mengarahkan halaman sesuai peran)
-assets/images/        ikon aplikasi, favicon, dan gambar layar pembuka
+├── app/
+│   ├── (auth)/         Login
+│   ├── (admin)/        Dashboard, orders, planning, materials, users
+│   ├── (supervisor)/   Dashboard, orders, planning, running
+│   ├── (operator)/     Dashboard, planning, running, materials
+│   ├── profile.tsx
+│   └── edit-profile.tsx
+├── components/         Header, footer, search, Work Order template
+├── contexts/           Login, profile and role
+├── firebase/           Firebase config
+└── utils/              Helpers
 ```
 
-## Struktur data (Cloud Firestore)
+## Data (Cloud Firestore)
 
-| Koleksi | Isi |
+| Collection | Content |
 | --- | --- |
-| `orders` | Pesanan: kode order (SO-xxxxxx), customer, produk, jumlah, deadline, status |
-| `planning` | Jadwal produksi: order, mesin, operator, tanggal, status |
-| `materials` | Bahan produksi: nama, stok, satuan, minimum stok |
-| `users` | Profil akun: nama, email, peran |
-| `loginNames` | Nama login (huruf kecil) beserta email akunnya, untuk login memakai nama |
+| `orders` | Order code (SO-xxxxxx), customer, product, quantity, deadline, status |
+| `planning` | Order, machine, operator, date, status |
+| `materials` | Name, stock, unit, minimum stock |
+| `users` | Name, email, role |
+| `loginNames` | Lowercase login name and its email, for signing in by name |
+
+## Author
+
+**Kaka Anditya Pambayung** · [Portfolio](https://my-porto-kk.vercel.app) · [GitHub](https://github.com/geronimoeee)
